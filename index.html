@@ -351,24 +351,28 @@ f.addEventListener('submit',function(e){e.preventDefault();var err=document.getE
  (window.sendLead?window.sendLead(data):Promise.resolve()).then(function(){document.getElementById('notsent').hidden=true;document.getElementById('sent').hidden=false}).catch(function(){err.textContent="That didn't go through. Call or text 720.266.0168.";err.hidden=false});
 });
 </script>
-<script type="module">
-import { createFormStore } from "https://headless-okiccxdteng-vaastha-1407.wix-site-host.com/js/wix/form-store.js";
-var store = createFormStore({ formId: "32b42eb4-2a0e-4d4d-b846-17af63bb8ced" });
-var ready = store.start();
-async function attempt(d, withPhone) {
-  store.setValue("name", d.name);
-  store.setValue("email", d.email);
-  store.setValue("phone", withPhone ? d.phone : "");
-  store.setValue("services", d.services);
-  return store.submit();
-}
-window.sendLead = async function (d) {
-  await ready;
-  var r = await attempt(d, !!d.phone);
-  if (r === false && d.phone && store.getState().errors.phone) r = await attempt(d, false);
-  if (r === false) throw new Error("not sent");
-  return r;
-};
+<script>
+(function () {
+  var CID = "4cd335e2-68da-47cf-b136-676a5c70d6a9", FORM = "32b42eb4-2a0e-4d4d-b846-17af63bb8ced", API = "https://www.wixapis.com";
+  function token() {
+    return fetch(API + "/oauth2/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clientId: CID, grantType: "anonymous" }) })
+      .then(function (r) { return r.json(); }).then(function (j) { return j.access_token; });
+  }
+  function post(tok, s) {
+    return fetch(API + "/form-submission-service/v4/submissions", { method: "POST", headers: { Authorization: tok, "Content-Type": "application/json" }, body: JSON.stringify({ submission: { formId: FORM, submissions: s } }) });
+  }
+  window.sendLead = async function (d) {
+    var tok = await token();
+    var s = { name: d.name, email: d.email };
+    if (d.services && d.services.length) s.services = d.services;
+    var ph = (d.phone || "").replace(/\D/g, "");
+    if (ph.length === 10) ph = "1" + ph;
+    if (ph) s.phone = "+" + ph;
+    var r = await post(tok, s);
+    if (!r.ok && s.phone) { delete s.phone; r = await post(tok, s); }
+    if (!r.ok) throw new Error("not sent");
+  };
+})();
 </script>
 </body>
 </html>
